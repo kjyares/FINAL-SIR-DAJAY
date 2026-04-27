@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+{% block content %}
+
+<!-- ── RATING MODAL ── -->
+{% if unrated %}
+<div class="rating-overlay" id="ratingOverlay">
+  <div class="rating-modal">
+    <div class="rating-modal__icon">🎤</div>
+    <h2 class="rating-modal__title">How was your session?</h2>
+    <p class="rating-modal__sub">
+      {{ unrated['room_type'] }} · {{ unrated['date'] }} {{ unrated['time'] }}
+    </p>
+
+    <div class="star-row" id="starRow">
+      {% for i in range(1, 6) %}
+      <button class="star-btn" data-val="{{ i }}" type="button" aria-label="{{ i }} star">★</button>
+      {% endfor %}
+    </div>
+    <p class="rating-modal__hint" id="ratingHint">Tap a star to rate</p>
+
+    <textarea id="ratingComment" class="rating-comment"
+              placeholder="Leave a comment (optional)" rows="3"></textarea>
+
+    <div class="rating-modal__actions">
+      <button class="rating-skip-btn" id="ratingSkip">Skip</button>
+      <button class="rating-submit-btn" id="ratingSubmit" disabled>Submit Rating</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const BOOKING_ID = {{ unrated['id'] }};
+  const overlay    = document.getElementById('ratingOverlay');
+  const starBtns   = document.querySelectorAll('.star-btn');
+  const hint       = document.getElementById('ratingHint');
+  const submitBtn  = document.getElementById('ratingSubmit');
+  const skipBtn    = document.getElementById('ratingSkip');
+  const comment    = document.getElementById('ratingComment');
+  const labels     = ['','Terrible 😞','Poor 😕','Okay 😐','Good 😊','Excellent 🤩'];
+  let selected     = 0;
+
+  function paint(val) {
+    starBtns.forEach(b => {
+      b.classList.toggle('star-btn--on', parseInt(b.dataset.val) <= val);
+    });
+  }
+
+  starBtns.forEach(btn => {
+    btn.addEventListener('mouseenter', () => paint(parseInt(btn.dataset.val)));
+    btn.addEventListener('mouseleave', () => paint(selected));
+    btn.addEventListener('click', () => {
+      selected = parseInt(btn.dataset.val);
+      paint(selected);
+      hint.textContent = labels[selected];
+      submitBtn.disabled = false;
+    });
+  });
+
+  skipBtn.addEventListener('click', () => overlay.remove());
+
+  submitBtn.addEventListener('click', async () => {
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Submitting…';
+    try {
+      const res = await fetch('/api/rate', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({booking_id: BOOKING_ID, stars: selected, comment: comment.value.trim()})
+      });
+      const data = await res.json();
+      if (data.ok) {
+        hint.textContent = 'Thanks for your feedback! ⭐';
+        setTimeout(() => overlay.remove(), 1200);
+      } else {
+        hint.textContent = data.error || 'Something went wrong.';
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Submit Rating';
+      }
+    } catch {
+      hint.textContent = 'Network error. Try again.';
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Submit Rating';
+    }
+  });
+})();
+</script>
+{% endif %}
+
+<div class="profile-wrap">
+
+  <!-- LEFT: profile card -->
+  <aside class="profile-sidebar">
+    <div class="profile-avatar-wrap">
+      {% if user['avatar'] %}
+        <img src="{{ url_for('static', filename='avatars/' + user['avatar']) }}"
+             alt="Profile picture" class="profile-avatar">
+      {% else %}
+        <div class="profile-avatar profile-avatar--placeholder">
+          {{ user['username'][0].upper() }}
+        </div>
+      {% endif %}
+    </div>
+    <div class="profile-name">{{ user['full_name'] or user['username'] }}</div>
+    <div class="profile-username">@{{ user['username'] }}</div>
+    {% if user['email'] %}
+      <div class="profile-meta">✉️ {{ user['email'] }}</div>
+    {% endif %}
+    {% if user['phone'] %}
+      <div class="profile-meta">📞 {{ user['phone'] }}</div>
+    {% endif %}
+    <div class="profile-stat-row">
+      <div class="profile-stat">
+        <div class="profile-stat-num">{{ bookings|length }}</div>
+        <div class="profile-stat-label">Bookings</div>
+      </div>
+      <div class="profile-stat">
+        <div class="profile-stat-num">
+          ₱{{ "%.0f"|format(bookings | sum(attribute='total')) }}
+        </div>
+        <div class="profile-stat-label">Total Spent</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- RIGHT: edit form + booking history -->
+  <div class="profile-main">
+
+    <!-- Edit form -->
+    <section class="profile-section">
+      <h2 class="profile-section-title">Edit Profile</h2>
+      <form method="POST" action="/profile/update" enctype="multipart/form-data" class="profile-form">
+
+        <div class="profile-form-grid">
+          <div class="profile-field">
+            <label>Full Name</label>
+            <input type="text" name="full_name" value="{{ user['full_name'] or '' }}" placeholder="Your full name" required>
+          </div>
+          <div class="profile-field">
+            <label>Email Address</label>
+            <input type="email" name="email" value="{{ user['email'] or '' }}" placeholder="you@email.com">
+          </div>
+          <div class="profile-field">
+            <label>Phone Number</label>
+            <input type="tel" name="phone" value="{{ user['phone'] or '' }}" placeholder="+63 912 345 6789">
+          </div>
+          <div class="profile-field">
+            <label>New Password <span class="label-hint">(leave blank to keep current)</span></label>
+            <input type="password" name="password" placeholder="New password (min 8 chars)">
+          </div>
+          <div class="profile-field profile-field--full">
+            <label>Profile Picture <span class="label-hint">(JPG, PNG, max 2MB)</span></label>
+            <input type="file" name="avatar" accept="image/*" class="file-input">
+          </div>
+        </div>
+
+        <button type="submit" class="profile-save-btn">Save Changes</button>
+      </form>
+    </section>
+
+    <!-- Booking history -->
+    <section class="profile-section">
+      <h2 class="profile-section-title">Booking History</h2>
+      {% if bookings %}
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Room</th>
+              <th>Date</th>
+              <th>Time</th>
+              <th>Hours</th>
+              <th>Total</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for b in bookings %}
+            <tr>
+              <td class="td-muted">{{ b['id'] }}</td>
+              <td>{{ b['room_type'] }}</td>
+              <td>{{ b['date'] }}</td>
+              <td>{{ b['time'] or '—' }}</td>
+              <td>{{ b['hours'] }}h</td>
+              <td class="td-total">₱{{ "%.2f"|format(b['total']) }}</td>
+              <td>
+                <span class="status-badge status-{{ b['status'] }}">
+                  {{ b['status'].replace('_',' ').title() }}
+                </span>
+              </td>
+              <td class="td-actions">
+                <a href="/receipt/{{ b['id'] }}" target="_blank" class="admin-action-btn btn-checkin">🖨️ Print</a>
+                {% if b['status'] == 'confirmed' %}
+                <a href="/booking/reschedule/{{ b['id'] }}" class="admin-action-btn btn-checkout">✏️ Reschedule</a>
+                <form method="POST" action="/booking/cancel/{{ b['id'] }}"
+                      onsubmit="return confirm('Cancel this booking?')">
+                  <button type="submit" class="admin-del-btn">Cancel</button>
+                </form>
+                {% else %}
+                  <span class="td-muted">—</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <p class="admin-empty">No bookings yet. <a href="/booking" style="color:var(--accent)">Book a room</a></p>
+      {% endif %}
+    </section>
+
+  </div>
+</div>
+
+{% endblock %}

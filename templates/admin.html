@@ -1,0 +1,578 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="admin-wrap">
+
+  <!-- HEADER -->
+  <div class="admin-header">
+    <div>
+      <span class="admin-badge">ADMIN PANEL</span>
+      <h1 class="admin-title">Dashboard</h1>
+    </div>
+    <div class="admin-stats">
+      <div class="stat-card">
+        <div class="stat-num">{{ bookings|length }}</div>
+        <div class="stat-label">Total Bookings</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num stat-num--green">{{ active_count }}</div>
+        <div class="stat-label">Checked In Now</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num">{{ users|length }}</div>
+        <div class="stat-label">Users</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num stat-num--accent">₱{{ "%.0f"|format(today_revenue) }}</div>
+        <div class="stat-label">Today's Revenue</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num stat-num--accent">₱{{ "%.0f"|format(revenue) }}</div>
+        <div class="stat-label">Total Revenue</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TABS -->
+  <div class="admin-tabs">
+    <a href="#overview"   class="admin-tab active" data-tab="overview">Overview</a>
+    <a href="#rooms"      class="admin-tab"         data-tab="rooms">Rooms</a>
+    <a href="#bookings"   class="admin-tab"         data-tab="bookings">Bookings & Receipts</a>
+    <a href="#reschedule" class="admin-tab"         data-tab="reschedule">
+      Reschedule Requests
+      {% if pending_reschedule_count > 0 %}
+        <span class="tab-badge">{{ pending_reschedule_count }}</span>
+      {% endif %}
+    </a>
+    <a href="#payments" class="admin-tab" data-tab="payments">
+      Payments
+      {% if pending_payments_count > 0 %}
+        <span class="tab-badge">{{ pending_payments_count }}</span>
+      {% endif %}
+    </a>
+    <a href="#users"      class="admin-tab"         data-tab="users">Users</a>
+    <a href="/admin/reports" class="admin-tab" style="margin-left:auto">📊 Reports</a>
+  </div>
+
+  <!-- ── TAB: OVERVIEW ── -->
+  <div class="tab-panel active" id="tab-overview">
+
+    <section class="admin-section">
+      <h2 class="admin-section-title">Today's Schedule — {{ today }}</h2>
+      {% if today_bookings %}
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>User</th><th>Room</th><th>Time</th><th>Hours</th><th>GCash Ref</th><th>Status</th><th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for b in today_bookings %}
+            <tr class="{{ 'row-checkedin' if b['status']=='checked_in' else '' }}">
+              <td>{{ b['user'] }}</td>
+              <td>{{ b['room_type'] }}</td>
+              <td>{{ b['time'] or '—' }}</td>
+              <td>{{ b['hours'] }}h</td>
+              <td>
+                {% if b['notes'] and 'GCash Ref:' in b['notes'] %}
+                  {% set ref = b['notes'].split('GCash Ref:')[1].split('|')[0].strip() %}
+                  <span style="color:var(--accent);font-weight:600">{{ ref }}</span>
+                {% else %}
+                  <span class="td-muted">—</span>
+                {% endif %}
+              </td>
+              <td>
+                <span class="status-badge status-{{ b['status'] }}">
+                  {{ b['status'].replace('_',' ').title() }}
+                </span>
+              </td>
+              <td>
+                <form method="POST" action="/admin/checkin/{{ b['id'] }}" style="display:inline"
+                      onsubmit="return confirm('{{ 'Check out' if b['status']=='checked_in' else 'Check in' }} {{ b['user'] }} for {{ b['room_type'] }}?')">
+                  <button class="admin-action-btn {{ 'btn-checkout' if b['status']=='checked_in' else 'btn-checkin' }}">
+                    {{ 'Check Out' if b['status']=='checked_in' else 'Check In' }}
+                  </button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <p class="admin-empty">No bookings for today.</p>
+      {% endif %}
+    </section>
+
+    <!-- Room availability grid for today -->
+    <section class="admin-section">
+      <h2 class="admin-section-title">Room Availability Today</h2>
+      <div class="avail-grid">
+        {% for room in rooms %}
+          {% set booked = today_bookings | selectattr('room_type','equalto', room['name']) | list %}
+          {% set is_occupied = booked | selectattr('status','equalto','checked_in') | list %}
+          <div class="avail-card {{ 'avail-card--occupied' if is_occupied else 'avail-card--free' }}">
+            <div class="avail-room-name">{{ room['name'] }}</div>
+            <div class="avail-tag">{{ room['tag'] }}</div>
+            <div class="avail-status">
+              {% if is_occupied %}
+                🔴 Occupied
+              {% elif booked %}
+                🟡 Booked (not yet in)
+              {% else %}
+                🟢 Available
+              {% endif %}
+            </div>
+            <div class="avail-meta">Capacity: {{ room['capacity'] }} · ₱{{ room['price_per_hour']|int }}/hr</div>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+
+  </div>
+
+  <!-- ── TAB: ROOMS ── -->
+  <div class="tab-panel" id="tab-rooms">
+
+    <section class="admin-section">
+      <h2 class="admin-section-title">Add New Room</h2>
+      <form method="POST" action="/admin/add_room" class="admin-form">
+        <div class="admin-form-grid">
+          <div class="admin-form-field">
+            <label>Room Name</label>
+            <input type="text" name="name" placeholder="e.g. Room 5" required>
+          </div>
+          <div class="admin-form-field">
+            <label>Capacity</label>
+            <input type="number" name="capacity" placeholder="e.g. 8" min="1" required>
+          </div>
+          <div class="admin-form-field">
+            <label>Price / Hour (₱)</label>
+            <input type="number" name="price" placeholder="e.g. 35" min="1" step="0.01" required>
+          </div>
+          <div class="admin-form-field">
+            <label>Tag (optional)</label>
+            <input type="text" name="tag" placeholder="e.g. VIP">
+          </div>
+        </div>
+        <button type="submit" class="admin-submit-btn">Add Room</button>
+      </form>
+    </section>
+
+    <section class="admin-section">
+      <h2 class="admin-section-title">All Rooms</h2>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>#</th><th>Name</th><th>Capacity</th><th>Price/hr</th><th>Tag</th><th>Status</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in rooms %}
+            <tr>
+              <td class="td-muted">{{ r['id'] }}</td>
+              <td>{{ r['name'] }}</td>
+              <td>{{ r['capacity'] }} people</td>
+              <td>₱{{ r['price_per_hour']|int }}</td>
+              <td>{{ r['tag'] or '—' }}</td>
+              <td>
+                <span class="status-badge {{ 'status-checked_in' if r['is_active'] else 'status-cancelled' }}">
+                  {{ 'Active' if r['is_active'] else 'Inactive' }}
+                </span>
+              </td>
+              <td class="td-actions">
+                <form method="POST" action="/admin/toggle_room/{{ r['id'] }}" style="display:inline">
+                  <button class="admin-action-btn btn-checkin">
+                    {{ 'Deactivate' if r['is_active'] else 'Activate' }}
+                  </button>
+                </form>
+                <button class="admin-action-btn btn-checkin" data-roomeditid="{{ r['id'] }}">Edit</button>
+                <form method="POST" action="/admin/delete_room/{{ r['id'] }}"
+                      onsubmit="return confirm('Delete this room?')" style="display:inline">
+                  <button class="admin-del-btn">Delete</button>
+                </form>
+              </td>
+            </tr>
+            <!-- Inline room edit row -->
+            <tr class="edit-row" id="room-edit-{{ r['id'] }}" style="display:none">
+              <td colspan="7">
+                <form method="POST" action="/admin/edit_room/{{ r['id'] }}" class="inline-edit-form">
+                  <input type="text"   name="name"     value="{{ r['name'] }}"             placeholder="Room name"   required style="width:120px">
+                  <input type="number" name="capacity" value="{{ r['capacity'] }}"          placeholder="Capacity"    required style="width:80px" min="1">
+                  <input type="number" name="price"    value="{{ r['price_per_hour']|int }}" placeholder="Price/hr"   required style="width:90px" min="1" step="0.01">
+                  <input type="text"   name="tag"      value="{{ r['tag'] or '' }}"         placeholder="Tag (optional)" style="width:100px">
+                  <button type="submit" class="admin-submit-btn" style="padding:8px 18px">Save</button>
+                  <button type="button" class="admin-action-btn" data-roomeditid="{{ r['id'] }}">Cancel</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- ── TAB: BOOKINGS & RECEIPTS ── -->
+  <div class="tab-panel" id="tab-bookings">
+
+    <section class="admin-section">
+      <h2 class="admin-section-title">All Bookings & Receipts</h2>
+
+      <!-- Filters -->
+      <div class="booking-filters" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px;align-items:center">
+        <input type="text" id="filter-user" placeholder="Search user or room…"
+               style="padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg-card);color:var(--text);min-width:200px">
+        <select id="filter-status"
+                style="padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg-card);color:#000000">
+          <option value="">All Statuses</option>
+          <option value="confirmed">Confirmed</option>
+          <option value="checked_in">Checked In</option>
+          <option value="cancelled">Cancelled</option>
+          <option value="pending_reschedule">Pending Reschedule</option>
+        </select>
+        <input type="date" id="filter-date"
+               style="padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg-card);color:var(--text)">
+        <button onclick="clearBookingFilters()" class="admin-action-btn btn-checkin">Clear</button>
+      </div>
+
+      {% if bookings %}
+      <div class="admin-table-wrap">
+        <table class="admin-table" id="bookings-table">
+          <thead>
+            <tr>
+              <th>#</th><th>User</th><th>Room</th><th>Date</th><th>Time</th>
+              <th>Hours</th><th>Contact</th><th>GCash Ref</th><th>Status</th><th>Total</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for b in bookings %}
+            <tr class="{{ 'row-checkedin' if b['status']=='checked_in' else '' }}"
+                data-user="{{ b['user'] }}" data-room="{{ b['room_type'] }}"
+                data-status="{{ b['status'] }}" data-date="{{ b['date'] }}">
+              <td class="td-muted">{{ b['id'] }}</td>
+              <td>{{ b['user'] }}</td>
+              <td>{{ b['room_type'] }}</td>
+              <td>{{ b['date'] }}</td>
+              <td>{{ b['time'] or '—' }}</td>
+              <td>{{ b['hours'] }}h</td>
+              <td>{{ b['contact'] or '—' }}</td>
+              <td>
+                {% if b['notes'] and 'GCash Ref:' in b['notes'] %}
+                  {% set ref = b['notes'].split('GCash Ref:')[1].split('|')[0].strip() %}
+                  <span style="color:var(--accent);font-weight:600">{{ ref }}</span>
+                {% else %}
+                  <span class="td-muted">—</span>
+                {% endif %}
+              </td>
+              <td>
+                <span class="status-badge status-{{ b['status'] }}">
+                  {{ b['status'].replace('_',' ').title() }}
+                </span>
+              </td>
+              <td class="td-total">₱{{ "%.2f"|format(b['total']) }}</td>
+              <td class="td-actions">
+                <form method="POST" action="/admin/checkin/{{ b['id'] }}" style="display:inline"
+                      onsubmit="return confirm('{{ 'Check out' if b['status']=='checked_in' else 'Check in' }} {{ b['user'] }}?')">
+                  <button class="admin-action-btn {{ 'btn-checkout' if b['status']=='checked_in' else 'btn-checkin' }}">
+                    {{ 'Check Out' if b['status']=='checked_in' else 'Check In' }}
+                  </button>
+                </form>
+                <!-- Status override -->
+                <form method="POST" action="/admin/update_booking_status/{{ b['id'] }}" style="display:inline">
+                  <select name="status" onchange="this.form.submit()"
+                          style="padding:4px 6px;border-radius:6px;border:1px solid var(--border);background:var(--bg-card);color:#000000;font-size:12px;cursor:pointer">
+                    <option value="" disabled selected>Set status…</option>
+                    <option value="confirmed">Confirmed</option>
+                    <option value="cancelled">Cancelled</option>
+                    <option value="checked_in">Checked In</option>
+                  </select>
+                </form>
+                <form method="POST" action="/admin/delete_booking/{{ b['id'] }}"
+                      onsubmit="return confirm('Delete this booking?')" style="display:inline">
+                  <button class="admin-del-btn">Delete</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="receipts-total">
+        Total Revenue: <span>₱{{ "%.2f"|format(revenue) }}</span>
+      </div>
+      {% else %}
+        <p class="admin-empty">No bookings yet.</p>
+      {% endif %}
+    </section>
+
+  </div>
+
+  <!-- ── TAB: RESCHEDULE REQUESTS ── -->
+  <div class="tab-panel" id="tab-reschedule">
+    <section class="admin-section">
+      <h2 class="admin-section-title">Pending Reschedule Requests</h2>
+      {% if reschedule_requests %}
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>#</th><th>User</th><th>Booking</th>
+              <th>Current Schedule</th><th>Requested Schedule</th>
+              <th>Reason</th><th>Submitted</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in reschedule_requests %}
+            <tr>
+              <td class="td-muted">{{ r['id'] }}</td>
+              <td>{{ r['username'] }}</td>
+              <td class="td-muted">#{{ r['booking_id'] }}</td>
+              <td>
+                <span style="color:var(--text-muted);font-size:12px">
+                  {{ r['old_room'] }}<br>{{ r['old_date'] }} {{ r['old_time'] }}<br>{{ r['old_hours'] }}h
+                </span>
+              </td>
+              <td>
+                <span style="color:var(--accent);font-size:12px">
+                  {{ r['new_room'] }}<br>{{ r['new_date'] }} {{ r['new_time'] }}<br>
+                  {{ r['new_hours'] }}h · ₱{{ "%.2f"|format(r['new_total']) }}
+                </span>
+              </td>
+              <td class="td-notes" style="max-width:180px;white-space:normal">{{ r['reason'] }}</td>
+              <td class="td-muted" style="font-size:11px">{{ r['requested_at'] }}</td>
+              <td class="td-actions" style="flex-direction:column;align-items:flex-start;gap:8px">
+                <!-- Approve -->
+                <form method="POST" action="/admin/reschedule/approve/{{ r['id'] }}">
+                  <button class="admin-action-btn btn-checkin">✔ Approve</button>
+                </form>
+                <!-- Reject with reason -->
+                <form method="POST" action="/admin/reschedule/reject/{{ r['id'] }}"
+                      onsubmit="return fillRejectReason(this)"
+                      style="display:flex;gap:6px;align-items:center">
+                  <input type="hidden" name="reject_reason" class="reject-reason-val">
+                  <button type="submit" class="admin-del-btn">✖ Reject</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <p class="admin-empty">No pending reschedule requests.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <!-- ── TAB: PAYMENTS ── -->
+  <div class="tab-panel" id="tab-payments">
+    <section class="admin-section">
+      <h2 class="admin-section-title">Payment Submissions</h2>
+      {% if payments %}
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>#</th><th>User</th><th>Booking</th><th>Room</th><th>Date</th>
+              <th>GCash Ref / Method</th><th>Amount</th><th>Status</th><th>Submitted</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in payments %}
+            <tr>
+              <td class="td-muted">{{ p['id'] }}</td>
+              <td>{{ p['username'] }}</td>
+              <td class="td-muted">#{{ p['booking_id'] }}</td>
+              <td>{{ p['room_type'] }}</td>
+              <td>{{ p['date'] }} {{ p['time'] or '' }}</td>
+              <td><strong style="color:var(--accent)">{{ p['gcash_ref'] }}</strong>
+                {% if p['gcash_ref'] == 'PayMongo-GCash' %}
+                  <span style="font-size:10px;background:#0ea5e9;color:#fff;padding:2px 6px;border-radius:4px;margin-left:4px">PayMongo</span>
+                {% else %}
+                  <span style="font-size:10px;background:#555;color:#fff;padding:2px 6px;border-radius:4px;margin-left:4px">Manual</span>
+                {% endif %}
+              </td>
+              <td class="td-total">₱{{ "%.2f"|format(p['amount']) }}</td>
+              <td>
+                <span class="status-badge
+                  {% if p['status'] == 'verified' %}status-checked_in
+                  {% elif p['status'] == 'rejected' %}status-cancelled
+                  {% else %}status-confirmed{% endif %}">
+                  {{ p['status'].title() }}
+                </span>
+                {% if p['admin_note'] and p['status'] == 'rejected' %}
+                  <div style="font-size:11px;color:var(--text-muted);margin-top:2px">{{ p['admin_note'] }}</div>
+                {% endif %}
+              </td>
+              <td class="td-muted" style="font-size:11px">{{ p['submitted_at'] }}</td>
+              <td class="td-actions">
+                {% if p['status'] == 'pending' %}
+                <form method="POST" action="/admin/payment/verify/{{ p['id'] }}" style="display:inline">
+                  <button class="admin-action-btn btn-checkin">✔ Verify</button>
+                </form>
+                <form method="POST" action="/admin/payment/reject/{{ p['id'] }}"
+                      onsubmit="return fillPaymentRejectReason(this)" style="display:inline">
+                  <input type="hidden" name="admin_note" class="reject-note-val">
+                  <button type="submit" class="admin-del-btn">✖ Reject</button>
+                </form>
+                {% else %}
+                  <span class="td-muted">—</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <p class="admin-empty">No payment submissions yet.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <!-- ── TAB: USERS ── -->
+  <div class="tab-panel" id="tab-users">
+
+    <section class="admin-section">
+      <h2 class="admin-section-title">Registered Users</h2>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>#</th><th>Username</th><th>Full Name</th><th>Email</th><th>Phone</th><th>Bookings</th><th>Role</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for u in users %}
+            <tr>
+              <td class="td-muted">{{ u['id'] }}</td>
+              <td>{{ u['username'] }}</td>
+              <td>{{ u['full_name'] or '—' }}</td>
+              <td>{{ u['email'] or '—' }}</td>
+              <td>{{ u['phone'] or '—' }}</td>
+              <td>{{ u['booking_count'] }}</td>
+              <td>
+                {% if u['is_admin'] %}
+                  <span class="role-badge role-badge--admin">Admin</span>
+                {% else %}
+                  <span class="role-badge role-badge--user">User</span>
+                {% endif %}
+              </td>
+              <td class="td-actions">
+                {% if not u['is_admin'] %}
+                <button class="admin-action-btn btn-checkin"
+                        data-editid="{{ u['id'] }}">Edit</button>
+                <form method="POST" action="/admin/delete_user/{{ u['id'] }}"
+                      onsubmit="return confirm('Delete this user?')" style="display:inline">
+                  <button class="admin-del-btn">Delete</button>
+                </form>
+                {% else %}
+                  <span class="td-muted">—</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% if not u['is_admin'] %}
+            <tr class="edit-row" id="edit-{{ u['id'] }}" style="display:none">
+              <td colspan="8">
+                <form method="POST" action="/admin/update_user/{{ u['id'] }}" class="inline-edit-form">
+                  <input type="text" name="username" value="{{ u['username'] }}" placeholder="New username" required>
+                  <input type="password" name="password" placeholder="New password (leave blank to keep)">
+                  <button type="submit" class="admin-submit-btn" style="padding:8px 18px">Save</button>
+                  <button type="button" class="admin-action-btn" data-editid="{{ u['id'] }}">Cancel</button>
+                </form>
+              </td>
+            </tr>
+            {% endif %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </div>
+
+</div><!-- end admin-wrap -->
+
+<script>
+// Tab switching
+document.querySelectorAll('.admin-tab').forEach(tab => {
+  tab.addEventListener('click', e => {
+    e.preventDefault();
+    document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+  });
+});
+
+// Open tab from URL hash
+const hash = window.location.hash.replace('#','');
+if (hash) {
+  const t = document.querySelector(`[data-tab="${hash}"]`);
+  if (t) t.click();
+}
+
+// Inline user edit toggle — uses data-editid instead of inline onclick
+function toggleEdit(id) {
+  const row = document.getElementById('edit-' + id);
+  if (row) row.style.display = row.style.display === 'none' ? 'table-row' : 'none';
+}
+
+document.addEventListener('click', function (e) {
+  const btn = e.target.closest('[data-editid]');
+  if (btn) toggleEdit(btn.dataset.editid);
+  const rbtn = e.target.closest('[data-roomeditid]');
+  if (rbtn) {
+    const id  = rbtn.dataset.roomeditid;
+    const row = document.getElementById('room-edit-' + id);
+    if (row) row.style.display = row.style.display === 'none' ? 'table-row' : 'none';
+  }
+});
+
+// Booking filters
+function applyBookingFilters() {
+  const userVal   = document.getElementById('filter-user').value.toLowerCase();
+  const statusVal = document.getElementById('filter-status').value;
+  const dateVal   = document.getElementById('filter-date').value;
+  document.querySelectorAll('#bookings-table tbody tr').forEach(row => {
+    const user   = (row.dataset.user   || '').toLowerCase();
+    const room   = (row.dataset.room   || '').toLowerCase();
+    const status = (row.dataset.status || '');
+    const date   = (row.dataset.date   || '');
+    const matchUser   = !userVal   || user.includes(userVal) || room.includes(userVal);
+    const matchStatus = !statusVal || status === statusVal;
+    const matchDate   = !dateVal   || date === dateVal;
+    row.style.display = (matchUser && matchStatus && matchDate) ? '' : 'none';
+  });
+}
+
+function clearBookingFilters() {
+  document.getElementById('filter-user').value   = '';
+  document.getElementById('filter-status').value = '';
+  document.getElementById('filter-date').value   = '';
+  applyBookingFilters();
+}
+
+document.getElementById('filter-user')  ?.addEventListener('input',  applyBookingFilters);
+document.getElementById('filter-status')?.addEventListener('change', applyBookingFilters);
+document.getElementById('filter-date')  ?.addEventListener('change', applyBookingFilters);
+function fillRejectReason(form) {
+  const reason = prompt('Enter a reason for rejecting this reschedule request:');
+  if (reason === null) return false; // cancelled
+  form.querySelector('.reject-reason-val').value = reason.trim() || 'No reason provided.';
+  return true;
+}
+
+function fillPaymentRejectReason(form) {
+  const reason = prompt('Enter a reason for rejecting this payment:');
+  if (reason === null) return false;
+  form.querySelector('.reject-note-val').value = reason.trim() || 'No reason provided.';
+  return true;
+}
+</script>
+
+{% endblock %}

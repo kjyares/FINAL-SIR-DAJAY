@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div id="bookingConfig"
+     data-open="{{ open_hour }}"
+     data-close="{{ close_hour }}"
+     data-prices="{{ prices_json }}"
+     data-rooms="{{ room_names_json }}"
+     style="display:none"></div>
+
+<section class="page-hero">
+  <div class="page-hero__overlay"></div>
+  <div class="page-hero__content">
+    <span class="page-hero__eyebrow">MODIFY</span>
+    <h1 class="page-hero__title">Reschedule Booking #{{ b['id'] }}</h1>
+    <p class="page-hero__sub">Change your room, date, or time. Current: {{ b['room_type'] }} · {{ b['date'] }} {{ b['time'] }}</p>
+  </div>
+</section>
+
+<div class="page-body" style="max-width:680px">
+  <div class="book-panel">
+    <div class="book-panel__head">
+      <span class="book-panel__badge">RESCHEDULE</span>
+      <h2>Update Your Reservation</h2>
+      <p>Pick a new room, date, and time. Your receipt total will be recalculated.</p>
+    </div>
+
+    <form method="POST" action="/booking/reschedule/{{ b['id'] }}">
+      <div class="book-grid">
+
+        <div class="book-field">
+          <label>Room</label>
+          <select name="room" id="roomSelect" required>
+            {% for r in rooms %}
+            <option value="{{ r['name'] }}" {{ 'selected' if r['name'] == b['room_type'] else '' }}>
+              {{ r['name'] }} — ₱{{ r['price_per_hour']|int }}/hr
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="book-field">
+          <label>Hours</label>
+          <select name="hours" id="hoursSelect" required>
+            {% for h in range(1, 15) %}
+            <option value="{{ h }}" {{ 'selected' if h == b['hours'] else '' }}>{{ h }} hour{{ 's' if h > 1 else '' }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="book-field">
+          <label>Date</label>
+          <input type="date" name="date" id="dateInput" min="{{ today }}" value="{{ b['date'] }}" required>
+        </div>
+
+        <div class="book-field">
+          <label>Start Time</label>
+          <select name="time" id="timeSelect" required></select>
+        </div>
+
+        <div class="book-field book-field--full">
+          <div class="cost-preview" id="costPreview" style="
+            background:var(--surface2); border:1px solid var(--border);
+            border-radius:var(--radius-sm); padding:14px 16px;
+            font-size:13px; color:var(--text-muted);">
+            Estimated total: <strong id="costAmt" style="color:var(--accent)">—</strong>
+          </div>
+        </div>
+
+        <div class="book-field book-field--full">
+          <label>Reason for Rescheduling <span style="color:#ff6b6b">*</span></label>
+          <textarea name="reason" rows="3" required
+            placeholder="e.g. Change of plans, conflict with another event..."
+            style="width:100%;padding:11px 14px;border-radius:var(--radius-sm);
+                   border:1px solid var(--border);background:var(--bg);color:var(--text);
+                   font-size:14px;outline:none;resize:vertical;font-family:inherit;
+                   transition:border-color 0.2s"
+            onfocus="this.style.borderColor='var(--accent)'"
+            onblur="this.style.borderColor='var(--border)'"></textarea>
+          <p style="font-size:11px;color:var(--text-dim);margin-top:4px">
+            The admin will review your reason before approving the reschedule.
+          </p>
+        </div>
+
+      </div>
+
+      <div style="display:flex;gap:12px;margin-top:20px">
+        <a href="/profile" class="confirm-btn-outline" style="flex:1;text-align:center;padding:13px">Cancel</a>
+        <button type="submit" class="book-submit" style="flex:2">Submit Reschedule Request</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+(function () {
+  const cfg      = document.getElementById('bookingConfig');
+  const OPEN     = parseInt(cfg.dataset.open);
+  const CLOSE    = parseInt(cfg.dataset.close);
+  const PRICES   = JSON.parse(cfg.dataset.prices);
+
+  const roomSel  = document.getElementById('roomSelect');
+  const hoursSel = document.getElementById('hoursSelect');
+  const dateInp  = document.getElementById('dateInput');
+  const timeSel  = document.getElementById('timeSelect');
+  const costAmt  = document.getElementById('costAmt');
+
+  function buildTimes(hours) {
+    const prev = timeSel.value;
+    timeSel.innerHTML = '';
+    for (let h = OPEN; h < CLOSE; h++) {
+      if (h + hours > CLOSE) break;
+      ['00', '30'].forEach(m => {
+        if (h + hours + (m === '30' ? 0.5 : 0) > CLOSE) return;
+        const val = `${String(h).padStart(2,'0')}:${m}`;
+        const opt = document.createElement('option');
+        opt.value = val;
+        opt.textContent = val;
+        if (val === prev) opt.selected = true;
+        timeSel.appendChild(opt);
+      });
+    }
+    if (!timeSel.value && timeSel.options.length) timeSel.options[0].selected = true;
+    updateCost();
+  }
+
+  function updateCost() {
+    const room  = roomSel.value;
+    const hours = parseInt(hoursSel.value);
+    const price = PRICES[room] || 0;
+    costAmt.textContent = '₱' + (price * hours).toLocaleString('en-PH', {minimumFractionDigits:2});
+  }
+
+  hoursSel.addEventListener('change', () => buildTimes(parseInt(hoursSel.value)));
+  roomSel.addEventListener('change', updateCost);
+  timeSel.addEventListener('change', updateCost);
+
+  buildTimes(parseInt(hoursSel.value));
+
+  // Pre-select existing time
+  const existingTime = "{{ b['time'] }}";
+  if (existingTime) {
+    for (let opt of timeSel.options) {
+      if (opt.value === existingTime) { opt.selected = true; break; }
+    }
+  }
+  updateCost();
+})();
+</script>
+{% endblock %}

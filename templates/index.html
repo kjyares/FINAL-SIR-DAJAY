@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block content %}
+
+<!-- HERO: full-width photo bg, gradient overlay left, text left-aligned -->
+<section class="hero">
+  <div class="hero__overlay"></div>
+  <div class="hero__content">
+    <p class="hero__eyebrow">PRIVATE KARAOKE ROOMS</p>
+    <h1 class="hero__title">SING WITHOUT<br>LIMITS</h1>
+    <p class="hero__sub">Book a private room for your crew — premium sound,<br>custom lighting, and a massive song library.</p>
+    <div class="hero__actions">
+      <a href="/booking" class="hero__btn-fill">BOOK A ROOM</a>
+      <a href="#how-it-works" class="hero__btn-outline">HOW IT WORKS</a>
+    </div>
+  </div>
+</section>
+
+<!-- INFO CARDS: white section below hero -->
+<section class="info-strip">
+  <div class="info-card">
+    <h3>PRIVATE ROOMS</h3>
+    <p>Your own space — no strangers, no sharing. Just you, your crew, and the mic.</p>
+  </div>
+  <div class="info-card">
+    <h3>ANY SONG</h3>
+    <p>Connect YouTube or mirror your phone. Millions of songs, zero limits.</p>
+  </div>
+  <div class="info-card">
+    <h3>INSTANT BOOKING</h3>
+    <p>Reserve online in seconds. Pick your room, date, and time — confirmed immediately.</p>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section id="how-it-works" class="steps-section">
+  <div class="steps-inner">
+
+    <div class="step-row">
+      <div class="step-media">
+        <img src="{{ url_for('static', filename='room1.jpg') }}" alt="Karaoke Room">
+      </div>
+      <div class="step-card">
+        <span class="step-badge">STEP 01</span>
+        <h2 class="step-title">Find Your Crew</h2>
+        <p>Bring your friends or go solo. Reserve ahead for busy nights or walk in if available. More singers, more fun.</p>
+        <a class="step-btn" href="/booking">Book a Room</a>
+      </div>
+    </div>
+
+    <div class="step-row step-row--reverse">
+      <div class="step-media step-media--dark">
+        <div class="mini-booking">
+          <div class="mini-booking__title">Quick Pick</div>
+          <div class="mini-booking__row">
+            <label for="quickDate">Date</label>
+            <input id="quickDate" type="date">
+          </div>
+          <div class="mini-booking__row">
+            <label for="quickTime">Time</label>
+            <input id="quickTime" type="time">
+          </div>
+          <button type="button" class="mini-booking__btn" id="quickConfirmBtn">Confirm Slot</button>
+          <div class="mini-booking__msg" id="quickMsg" aria-live="polite"></div>
+        </div>
+      </div>
+      <div class="step-card">
+        <span class="step-badge">STEP 02</span>
+        <h2 class="step-title">Choose a Time</h2>
+        <p>Pick your date and time slot. We'll confirm instantly so you can plan your night without the guesswork.</p>
+      </div>
+    </div>
+
+    <div class="step-row">
+      <div class="step-media">
+        <img src="{{ url_for('static', filename='ytpm.png') }}" alt="YouTube and Phone Mirror">
+      </div>
+      <div class="step-card">
+        <span class="step-badge">STEP 03</span>
+        <h2 class="step-title">Select Your Setup</h2>
+        <p>Connect YouTube or mirror your phone. Any song you love, on the big screen — your way.</p>
+      </div>
+    </div>
+
+    <div class="step-row step-row--reverse">
+      <div class="step-media">
+        <img src="{{ url_for('static', filename='step4.png') }}" alt="Sing along">
+      </div>
+      <div class="step-card">
+        <span class="step-badge">STEP 04</span>
+        <h2 class="step-title">Sing Along</h2>
+        <p>Grab the mic, sing your favorites, and enjoy crystal-clear sound with lyrics on the big screen.</p>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ROOMS PREVIEW -->
+<section class="rooms-preview">
+  <div class="rooms-preview__inner">
+    <div class="rooms-preview__head">
+      <h2>OUR ROOMS</h2>
+      <p>Four sizes, one vibe. Priced per room — not per person.</p>
+    </div>
+    <div class="rooms-grid">
+      <div class="room-card">
+        <div class="room-card__img" style="background-image:url('/static/room1.jpg')">
+          <span class="room-card__tag">Cozy</span>
+        </div>
+        <div class="room-card__body">
+          <div class="room-card__name">Room 1</div>
+          <div class="room-card__meta">₱149 / hr &nbsp;·&nbsp; Up to 6 people</div>
+          <a href="/booking" class="room-card__btn">Book</a>
+        </div>
+      </div>
+      <div class="room-card">
+        <div class="room-card__img" style="background-image:url('/static/room2.jpg')">
+          <span class="room-card__tag">Popular</span>
+        </div>
+        <div class="room-card__body">
+          <div class="room-card__name">Room 2</div>
+          <div class="room-card__meta">₱249 / hr &nbsp;·&nbsp; Up to 10 people</div>
+          <a href="/booking" class="room-card__btn">Book</a>
+        </div>
+      </div>
+      <div class="room-card">
+        <div class="room-card__img" style="background-image:url('/static/room3.jpg')">
+          <span class="room-card__tag">Party</span>
+        </div>
+        <div class="room-card__body">
+          <div class="room-card__name">Room 3</div>
+          <div class="room-card__meta">₱499 / hr &nbsp;·&nbsp; Up to 16 people</div>
+          <a href="/booking" class="room-card__btn">Book</a>
+        </div>
+      </div>
+      <div class="room-card">
+        <div class="room-card__img" style="background-image:url('/static/room4.jpg')">
+          <span class="room-card__tag">Big Stage</span>
+        </div>
+        <div class="room-card__body">
+          <div class="room-card__name">Room 4</div>
+          <div class="room-card__meta">₱799 / hr &nbsp;·&nbsp; Up to 25 people</div>
+          <a href="/booking" class="room-card__btn">Book</a>
+        </div>
+      </div>
+    </div>
+    <div class="rooms-preview__cta">
+      <a href="/booking" class="btn-fill">RESERVE A ROOM</a>
+    </div>
+  </div>
+</section>
+
+{% endblock %}

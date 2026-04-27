@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block content %}
+
+<section class="page-hero">
+  <div class="page-hero__overlay"></div>
+  <div class="page-hero__content">
+    <span class="page-hero__eyebrow">GUIDE</span>
+    <h1 class="page-hero__title">HOW IT WORKS</h1>
+    <p class="page-hero__sub">From booking to singing — here's everything you need to know.</p>
+  </div>
+</section>
+
+<div class="page-body">
+
+  <!-- Steps -->
+  <section class="hiw-steps">
+
+    <div class="hiw-step">
+      <div class="hiw-step__num">01</div>
+      <div class="hiw-step__body">
+        <h2>Create an Account</h2>
+        <p>Sign up with a username and password. It only takes a few seconds and gives you access to instant booking, booking history, and more.</p>
+      </div>
+    </div>
+
+    <div class="hiw-divider"></div>
+
+    <div class="hiw-step">
+      <div class="hiw-step__num">02</div>
+      <div class="hiw-step__body">
+        <h2>Pick Your Room</h2>
+        <p>Browse our four private karaoke rooms — from a cozy 6-person setup to a big stage for 25. Each room is fully private, soundproofed, and equipped with a large screen and premium sound system.</p>
+      </div>
+    </div>
+
+    <div class="hiw-divider"></div>
+
+    <div class="hiw-step">
+      <div class="hiw-step__num">03</div>
+      <div class="hiw-step__body">
+        <h2>Choose Your Date & Time</h2>
+        <p>Select the date and time slot that works for your crew. Bookings are confirmed instantly — no waiting, no back-and-forth.</p>
+      </div>
+    </div>
+
+    <div class="hiw-divider"></div>
+
+    <div class="hiw-step">
+      <div class="hiw-step__num">04</div>
+      <div class="hiw-step__body">
+        <h2>Arrive & Check In</h2>
+        <p>Show up at your booked time and check in at the front desk. Our staff will get your room ready and walk you through the setup.</p>
+      </div>
+    </div>
+
+    <div class="hiw-divider"></div>
+
+    <div class="hiw-step">
+      <div class="hiw-step__num">05</div>
+      <div class="hiw-step__body">
+        <h2>Connect Your Music</h2>
+        <p>Use our built-in song library, connect YouTube, or mirror your phone screen. Any song you love — on the big screen, with lyrics.</p>
+      </div>
+    </div>
+
+    <div class="hiw-divider"></div>
+
+    <div class="hiw-step">
+      <div class="hiw-step__num">06</div>
+      <div class="hiw-step__body">
+        <h2>Sing & Enjoy</h2>
+        <p>Grab the mic and go. Crystal-clear sound, custom lighting, and a private space that's all yours for the duration of your booking.</p>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- FAQ -->
+  <section class="faq-section">
+    <h2 class="faq-title">Frequently Asked Questions</h2>
+
+    <div class="faq-list">
+
+      <div class="faq-item">
+        <button class="faq-q" onclick="toggleFaq(this)">
+          Can I walk in without a booking?
+          <span class="faq-icon">+</span>
+        </button>
+        <div class="faq-a">
+          <p>Yes, if a room is available. However, we strongly recommend booking in advance — especially on weekends and evenings — to guarantee your slot.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <button class="faq-q" onclick="toggleFaq(this)">
+          How many people can fit in a room?
+          <span class="faq-icon">+</span>
+        </button>
+        <div class="faq-a">
+          <p>Room 1 fits up to 6, Room 2 up to 10, Room 3 up to 16, and Room 4 up to 25 people. Pricing is per room, not per person.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <button class="faq-q" onclick="toggleFaq(this)">
+          Can I cancel or reschedule my booking?
+          <span class="faq-icon">+</span>
+        </button>
+        <div class="faq-a">
+          <p>Please contact us at least 24 hours before your booking to cancel or reschedule. Same-day cancellations may not be eligible for a refund.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <button class="faq-q" onclick="toggleFaq(this)">
+          What song sources are supported?
+          <span class="faq-icon">+</span>
+        </button>
+        <div class="faq-a">
+          <p>You can use our built-in karaoke library, stream from YouTube, or mirror your phone or laptop screen via HDMI or wireless casting.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <button class="faq-q" onclick="toggleFaq(this)">
+          Can I bring food and drinks?
+          <span class="faq-icon">+</span>
+        </button>
+        <div class="faq-a">
+          <p>Outside food and drinks are welcome. We also have snacks and beverages available for purchase at the front desk.</p>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <div style="text-align:center; padding: 20px 0 40px;">
+    {% if not session.get('is_admin') %}
+    <a href="/booking" class="btn-fill">Book a Room Now</a>
+    {% endif %}
+  </div>
+
+</div>
+
+<script>
+function toggleFaq(btn) {
+  const item = btn.parentElement;
+  const isOpen = item.classList.contains('open');
+  document.querySelectorAll('.faq-item').forEach(i => i.classList.remove('open'));
+  if (!isOpen) item.classList.add('open');
+}
+</script>
+
+{% endblock %}

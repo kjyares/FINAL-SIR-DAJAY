@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="confirm-wrap">
+  <div class="confirm-card" style="max-width:520px">
+
+    <div class="confirm-icon">💳</div>
+    <span class="confirm-badge">PAYMENT</span>
+    <h1 class="confirm-title">Pay via GCash</h1>
+    <p class="confirm-sub">Scan the QR code below or send to our GCash number, then enter your reference number to confirm.</p>
+
+    <!-- Booking summary -->
+    <div class="receipt" style="margin-bottom:24px">
+      <div class="receipt-header">
+        <div>
+          <div class="receipt-venue">🎤 Karaoke Night</div>
+          <div class="receipt-label">BOOKING #{{ b['id'] }}</div>
+        </div>
+        <span class="receipt-id">₱{{ "%.2f"|format(b['total']) }}</span>
+      </div>
+      <div class="receipt-row"><span>Room</span><span>{{ b['room_type'] }}</span></div>
+      <div class="receipt-row"><span>Date</span><span>{{ b['date'] }}</span></div>
+      <div class="receipt-row"><span>Time</span><span>{{ b['time'] or '—' }}</span></div>
+      <div class="receipt-row"><span>Duration</span><span>{{ b['hours'] }}h</span></div>
+      <div class="receipt-row receipt-row--total"><span>Amount Due</span><span>₱{{ "%.2f"|format(b['total']) }}</span></div>
+    </div>
+
+    <!-- GCash QR -->
+    <div class="gcash-box">
+      <div class="gcash-logo">
+        <span style="font-size:28px">📱</span>
+        <span class="gcash-brand">GCash</span>
+      </div>
+      <div class="gcash-number">0917 123 4567</div>
+      <div class="gcash-name">Karaoke Night Official</div>
+
+      <!-- QR placeholder — replace src with your actual GCash QR image -->
+      <div class="gcash-qr-wrap">
+        <img src="{{ url_for('static', filename='qr.jpg') }}"
+             alt="GCash QR Code"
+             class="gcash-qr"
+             onerror="this.style.display='none';document.getElementById('qr-fallback').style.display='flex'">
+        <div id="qr-fallback" class="gcash-qr-fallback" style="display:none">
+          <span>📷</span>
+          <p>Place your GCash QR<br>image in static/gcash_qr.png</p>
+        </div>
+      </div>
+
+      <p class="gcash-hint">Send exactly <strong>₱{{ "%.2f"|format(b['total']) }}</strong> and include your booking ID <strong>#{{ b['id'] }}</strong> in the message.</p>
+    </div>
+
+    <!-- Reference number form -->
+    {% if payment %}
+      <div class="gcash-ref-form" style="text-align:center">
+        {% if payment['status'] == 'verified' %}
+          <div style="color:#4caf50;font-size:18px;font-weight:700">✔ Payment Verified</div>
+          <p style="color:var(--text-muted);margin-top:8px">GCash Ref: <strong>{{ payment['gcash_ref'] }}</strong></p>
+        {% elif payment['status'] == 'rejected' %}
+          <div style="color:#f44336;font-size:18px;font-weight:700">✖ Payment Rejected</div>
+          <p style="color:var(--text-muted);margin-top:4px">Reason: {{ payment['admin_note'] }}</p>
+          <p style="color:var(--text-muted);margin-top:4px;font-size:13px">Please submit a new reference number below.</p>
+        {% else %}
+          <div style="color:var(--accent);font-size:16px;font-weight:700">⏳ Payment Pending Verification</div>
+          <p style="color:var(--text-muted);margin-top:8px">GCash Ref: <strong>{{ payment['gcash_ref'] }}</strong></p>
+          <p style="color:var(--text-muted);font-size:13px">Submitted {{ payment['submitted_at'] }}. Admin will verify shortly.</p>
+        {% endif %}
+      </div>
+      {% if payment['status'] == 'rejected' %}
+      <form method="POST" action="/booking/payment/{{ b['id'] }}/confirm" class="gcash-ref-form" style="margin-top:16px">
+        <label class="gcash-ref-label">New GCash Reference Number</label>
+        <input type="text" name="gcash_ref" placeholder="e.g. 1234567890"
+               pattern="[0-9A-Za-z\-]+" minlength="6" maxlength="30"
+               class="gcash-ref-input" required>
+        <button type="submit" class="book-submit" style="margin-top:16px">Resubmit Payment</button>
+      </form>
+      {% endif %}
+    {% else %}
+    <!-- PayMongo GCash button -->
+    <form method="POST" action="/booking/payment/{{ b['id'] }}/paymongo" style="margin-bottom:12px">
+      <button type="submit" class="book-submit" style="background:#0ea5e9;width:100%">
+        ⚡ Pay ₱{{ "%.2f"|format(b['total']) }} via GCash (PayMongo)
+      </button>
+    </form>
+    <p style="text-align:center;color:var(--text-muted);font-size:12px;margin-bottom:16px">— or enter reference manually —</p>
+    <form method="POST" action="/booking/payment/{{ b['id'] }}/confirm" class="gcash-ref-form">
+      <label class="gcash-ref-label">GCash Reference Number</label>
+      <input type="text" name="gcash_ref" placeholder="e.g. 1234567890"
+             pattern="[0-9A-Za-z\-]+" minlength="6" maxlength="30"
+             class="gcash-ref-input" required>
+      <p class="gcash-ref-hint">Found in your GCash transaction history after sending payment.</p>
+      <button type="submit" class="book-submit" style="margin-top:16px">Submit Payment Reference</button>
+    </form>
+    {% endif %}
+
+    <div style="margin-top:16px">
+      <a href="/booking/confirmation/{{ b['id'] }}" class="confirm-btn-outline" style="font-size:12px">
+        Skip — Pay at Venue
+      </a>
+    </div>
+
+  </div>
+</div>
+
+{% endblock %}

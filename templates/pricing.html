@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block content %}
+
+<section class="page-hero">
+  <div class="page-hero__overlay"></div>
+  <div class="page-hero__content">
+    <span class="page-hero__eyebrow">TRANSPARENT PRICING</span>
+    <h1 class="page-hero__title">PRICING</h1>
+    <p class="page-hero__sub">Pay per room, not per person. Split the cost with your crew and make it a night to remember.</p>
+  </div>
+</section>
+
+<div class="page-body">
+
+  <!-- Pricing cards -->
+  <section class="pricing-section">
+    <div class="pricing-grid">
+      {% for room in rooms %}
+      <div class="pricing-card {{ 'pricing-card--featured' if loop.index == 2 else '' }}">
+        {% if loop.index == 2 %}
+          <div class="pricing-popular">MOST POPULAR</div>
+        {% endif %}
+        <div class="pricing-tag">{{ room['tag'] or room['name'] }}</div>
+        <div class="pricing-room-name">{{ room['name'] }}</div>
+        <div class="pricing-price">
+          <span class="pricing-dollar">₱</span>{{ room['price_per_hour']|int }}<span class="pricing-per">/hr</span>
+        </div>
+        <div class="pricing-capacity">Up to {{ room['capacity'] }} people</div>
+        <ul class="pricing-features">
+          <li>✓ Private soundproofed room</li>
+          <li>✓ Large HD screen with lyrics</li>
+          <li>✓ Premium sound system</li>
+          <li>✓ Wireless microphones</li>
+          <li>✓ Custom lighting control</li>
+          <li>✓ YouTube & phone mirroring</li>
+          {% if room['capacity'] >= 10 %}
+          <li>✓ Extra microphone set</li>
+          {% endif %}
+          {% if room['capacity'] >= 16 %}
+          <li>✓ Stage spotlight setup</li>
+          {% endif %}
+        </ul>
+        {% if not session.get('is_admin') %}
+        <a href="/booking" class="pricing-btn {{ 'pricing-btn--featured' if loop.index == 2 else '' }}">
+          Book {{ room['name'] }}
+        </a>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- How billing works -->
+  <section class="billing-section">
+    <h2 class="billing-title">How billing works</h2>
+    <div class="billing-grid">
+      <div class="billing-card">
+        <div class="billing-icon">🏠</div>
+        <h3>Per Room</h3>
+        <p>You pay for the room, not each person. Bring 2 or 20 — the price stays the same.</p>
+      </div>
+      <div class="billing-card">
+        <div class="billing-icon">⏱️</div>
+        <h3>Per Hour</h3>
+        <p>Book 1 to 4 hours. Your total is calculated automatically at checkout.</p>
+      </div>
+      <div class="billing-card">
+        <div class="billing-icon">💳</div>
+        <h3>Pay on Arrival</h3>
+        <p>No upfront payment required online. Settle your bill when you check in at the venue.</p>
+      </div>
+      <div class="billing-card">
+        <div class="billing-icon">🧾</div>
+        <h3>Receipt Provided</h3>
+        <p>A full receipt is generated for every booking and stored in your account history.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Example cost calculator -->
+  <section class="calc-section">
+    <h2 class="billing-title">Estimate Your Cost</h2>
+    <div class="calc-box">
+      <div class="calc-row">
+        <label>Room</label>
+        <select id="calcRoom" onchange="calcTotal()">
+          {% for room in rooms %}
+          <option value="{{ room['price_per_hour'] }}">{{ room['name'] }} — ₱{{ room['price_per_hour']|int }}/hr</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="calc-row">
+        <label>Hours</label>
+        <select id="calcHours" onchange="calcTotal()">
+          <option value="1">1 hour</option>
+          <option value="2">2 hours</option>
+          <option value="3">3 hours</option>
+          <option value="4">4 hours</option>
+        </select>
+      </div>
+      <div class="calc-result">
+        Total: <span id="calcOutput">₱1500</span>
+      </div>
+    </div>
+  </section>
+
+  <div style="text-align:center; padding: 20px 0 40px;">
+    {% if not session.get('is_admin') %}
+    <a href="/booking" class="btn-fill">Reserve Your Room</a>
+    {% endif %}
+  </div>
+
+</div>
+
+<script>
+function calcTotal() {
+  const price = parseFloat(document.getElementById('calcRoom').value);
+  const hours = parseInt(document.getElementById('calcHours').value);
+  document.getElementById('calcOutput').textContent = '₱' + (price * hours).toFixed(0);
+}
+calcTotal();
+</script>
+
+{% endblock %}

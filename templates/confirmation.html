@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="confirm-wrap">
+  <div class="confirm-card">
+    <div class="confirm-icon">✅</div>
+    <span class="confirm-badge">BOOKING CONFIRMED</span>
+    <h1 class="confirm-title">You're all set!</h1>
+    <p class="confirm-sub">Your reservation has been saved. Print or save this receipt and show it when you arrive.</p>
+
+    <div class="receipt">
+      <div class="receipt-header">
+        <div>
+          <div class="receipt-venue">🎤 Karaoke Night</div>
+          <div class="receipt-label">OFFICIAL BOOKING RECEIPT</div>
+        </div>
+        <span class="receipt-id">#{{ b['id'] }}</span>
+      </div>
+
+      <div class="receipt-row">
+        <span>Name</span>
+        <span>{{ user['full_name'] or user['username'] }}</span>
+      </div>
+      <div class="receipt-row">
+        <span>Username</span>
+        <span>@{{ user['username'] }}</span>
+      </div>
+      {% if user['email'] %}
+      <div class="receipt-row">
+        <span>Email</span>
+        <span>{{ user['email'] }}</span>
+      </div>
+      {% endif %}
+      {% if user['phone'] %}
+      <div class="receipt-row">
+        <span>Phone</span>
+        <span>{{ user['phone'] }}</span>
+      </div>
+      {% endif %}
+      <div class="receipt-divider"></div>
+      <div class="receipt-row">
+        <span>Room</span>
+        <span>{{ b['room_type'] }}</span>
+      </div>
+      <div class="receipt-row">
+        <span>Date</span>
+        <span>{{ b['date'] }}</span>
+      </div>
+      <div class="receipt-row">
+        <span>Time</span>
+        <span>{{ b['time'] or '—' }}</span>
+      </div>
+      <div class="receipt-row">
+        <span>Duration</span>
+        <span>{{ b['hours'] }} hour{{ 's' if b['hours'] > 1 else '' }}</span>
+      </div>
+      {% if b['contact'] %}
+      <div class="receipt-row">
+        <span>Contact</span>
+        <span>{{ b['contact'] }}</span>
+      </div>
+      {% endif %}
+      {% if b['notes'] %}
+      <div class="receipt-row">
+        <span>Notes</span>
+        <span>{{ b['notes'] }}</span>
+      </div>
+      {% endif %}
+      <div class="receipt-row receipt-row--total">
+        <span>Total Amount</span>
+        <span>₱{{ "%.2f"|format(b['total']) }}</span>
+      </div>
+      <div class="receipt-row">
+        <span>Status</span>
+        <span class="receipt-status">{{ b['status'].replace('_',' ').title() }}</span>
+      </div>
+      <div class="receipt-note">💳 Payment is collected at the venue upon check-in. Please present this receipt to the staff.</div>
+    </div>
+
+    <div class="confirm-actions">
+      <a href="/booking" class="confirm-btn-outline">Book Another</a>
+      <a href="/receipt/{{ b['id'] }}" target="_blank" class="confirm-btn-print">🖨️ Print Receipt</a>
+      <a href="/profile" class="confirm-btn-fill">My Bookings</a>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,336 @@
+{% extends "base.html" %}
+{% block content %}
+
+{# Pre-compute room image filenames #}
+{% set room_images = [] %}
+{% for room in rooms %}
+  {% if loop.index == 1 %}
+    {% set _ = room_images.append('room1.jpg') %}
+  {% else %}
+    {% set _ = room_images.append('room' ~ loop.index ~ '.jpg') %}
+  {% endif %}
+{% endfor %}
+
+<section class="page-hero">
+  <div class="page-hero__overlay"></div>
+  <div class="page-hero__content">
+    <span class="page-hero__eyebrow">EXPLORE</span>
+    <h1 class="page-hero__title">KARAOKE ROOMS</h1>
+    <p class="page-hero__sub">Choose a room that fits your crew — priced per room, not per person.</p>
+  </div>
+</section>
+
+<div id="bookingConfig"
+     data-open="{{ open_hour }}"
+     data-close="{{ close_hour }}"
+     data-prices="{{ prices_json }}"
+     data-rooms="{{ room_names_json }}"
+     style="display:none"></div>
+
+<div class="page-body">
+
+  <!-- ── DATE AVAILABILITY CHECKER ── -->
+  <section class="date-checker">
+    <div class="date-checker__head">
+      <h2>Check Room Availability</h2>
+      <p>Pick a date to see which rooms are available and which are already booked.</p>
+    </div>
+    <div class="date-checker__input">
+      <label for="availDatePicker">Select Date</label>
+      <input type="date" id="availDatePicker" min="{{ today }}">
+    </div>
+
+    <div id="availGrid" class="avail-date-grid" style="display:none">
+      <!-- Filled by JS -->
+    </div>
+    <div id="availLoading" style="display:none; color:var(--text-muted); font-size:13px; padding:12px 0;">
+      Checking availability...
+    </div>
+  </section>
+
+  <!-- ── ROOM CARDS ── -->
+  <section class="rooms-gallery">
+    {% for room in rooms %}
+    <div class="room-card">
+      <div class="room-card__img" style="background-image:url('/static/{{ room_images[loop.index0] }}')">
+        <span class="room-card__tag">{{ room['tag'] or room['name'] }}</span>
+      </div>
+      <div class="room-card__body">
+        <div class="room-card__name">{{ room['name'] }}</div>
+        <div class="room-card__meta">₱{{ room['price_per_hour']|int }} / hour &nbsp;·&nbsp; up to {{ room['capacity'] }} people</div>
+        <a href="#book-form" class="room-card__btn" data-room="{{ room['name'] }}">Book this room</a>
+      </div>
+    </div>
+    {% endfor %}
+  </section>
+
+  <!-- ── BOOKING FORM ── -->
+  <section id="book-form" class="book-panel">
+    <div class="book-panel__head">
+      <span class="book-panel__badge">RESERVATION</span>
+      <h2>Finish your booking</h2>
+      <p>Operating hours: <strong>10:00 AM – 12:00 AM (midnight)</strong></p>
+    </div>
+
+    <!-- Per-room slot indicator shown after room+date selected -->
+    <div id="slotIndicator" class="slot-indicator" style="display:none">
+      <span id="slotIndicatorText"></span>
+    </div>
+
+    <form method="POST" class="book-form" id="bookingForm">
+      <div class="book-grid">
+
+        <div class="book-field">
+          <label>Room</label>
+          <select name="room" id="roomSelect" required>
+            <option value="" disabled selected>Select a room</option>
+            {% for room in rooms %}
+            <option value="{{ room['name'] }}">{{ room['name'] }} — ₱{{ room['price_per_hour']|int }}/hr</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="book-field">
+          <label>Date</label>
+          <input type="date" name="date" id="dateInput" required min="{{ today }}">
+        </div>
+
+        <div class="book-field">
+          <label>Start Time</label>
+          <input type="time" name="time" id="timeInput" required min="10:00" max="23:00">
+          <span class="field-hint">Open 10:00 AM – 12:00 AM</span>
+        </div>
+
+        <div class="book-field">
+          <label>Hours</label>
+          <select name="hours" id="hoursSelect" required>
+            <option value="" disabled selected>Select duration</option>
+            <option value="1">1 hour</option>
+            <option value="2">2 hours</option>
+            <option value="3">3 hours</option>
+            <option value="4">4 hours</option>
+          </select>
+        </div>
+
+        <div class="book-field">
+          <label>Contact</label>
+          <input type="text" name="contact" placeholder="Email or phone" required>
+        </div>
+
+        <div class="book-field book-field--full">
+          <label>Notes (optional)</label>
+          <input type="text" name="notes" placeholder="Birthday, theme, special requests...">
+        </div>
+
+      </div>
+
+      <div class="cost-estimate" id="costEstimate" style="display:none">
+        Estimated total: <span id="costValue"></span>
+      </div>
+
+      <button type="submit" class="book-submit">Confirm Reservation</button>
+    </form>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  var cfg        = document.getElementById('bookingConfig');
+  var OPEN_HOUR  = parseInt(cfg.dataset.open);
+  var CLOSE_HOUR = parseInt(cfg.dataset.close);
+  var ROOM_PRICES = JSON.parse(cfg.dataset.prices);
+
+  var roomSelect    = document.getElementById('roomSelect');
+  var dateInput     = document.getElementById('dateInput');
+  var timeInput     = document.getElementById('timeInput');
+  var hoursSelect   = document.getElementById('hoursSelect');
+  var costEstimate  = document.getElementById('costEstimate');
+  var costValue     = document.getElementById('costValue');
+  var availDatePicker = document.getElementById('availDatePicker');
+  var availGrid     = document.getElementById('availGrid');
+  var availLoading  = document.getElementById('availLoading');
+  var slotIndicator = document.getElementById('slotIndicator');
+  var slotIndicatorText = document.getElementById('slotIndicatorText');
+
+  var todayStr = new Date().toISOString().split('T')[0];
+  dateInput.min = todayStr;
+  availDatePicker.min = todayStr;
+
+  // ── Helpers ──────────────────────────────────────────────────────────────
+  function fmtTime(h, m) {
+    var hh   = h % 24;
+    var ampm = hh < 12 ? 'AM' : 'PM';
+    var disp = hh === 0 ? 12 : hh > 12 ? hh - 12 : hh;
+    return disp + ':' + String(m).padStart(2, '0') + ' ' + ampm;
+  }
+
+  function slotsOverlap(existingSlots, startMin, endMin) {
+    for (var i = 0; i < existingSlots.length; i++) {
+      var s = existingSlots[i];
+      if (!s.time) continue;
+      var parts   = s.time.split(':').map(Number);
+      var exStart = parts[0] * 60 + parts[1];
+      var exEnd   = exStart + parseInt(s.hours) * 60;
+      if (startMin < exEnd && endMin > exStart) return true;
+    }
+    return false;
+  }
+
+  // ── Full date availability grid ───────────────────────────────────────────
+  function loadDateGrid(date) {
+    availGrid.style.display = 'none';
+    availLoading.style.display = 'block';
+
+    fetch('/api/availability?date=' + date)
+      .then(function (r) { return r.json(); })
+      .then(function (rooms) {
+        availLoading.style.display = 'none';
+        availGrid.style.display    = 'grid';
+
+        availGrid.innerHTML = rooms.map(function (rm) {
+          var isFree     = rm.slots.length === 0;
+          var statusCls  = isFree ? 'adg-free' : 'adg-partial';
+          var statusText = isFree ? '🟢 Available' : '🔴 Has bookings';
+
+          var slotHtml = '';
+          if (rm.slots.length > 0) {
+            slotHtml = '<div class="adg-slots">' +
+              rm.slots.map(function (s) {
+                var p    = s.time.split(':').map(Number);
+                var endH = p[0] + parseInt(s.hours);
+                return '<span class="adg-slot-tag">' +
+                  fmtTime(p[0], p[1]) + ' – ' + fmtTime(endH, p[1]) +
+                  ' (' + s.hours + 'h)</span>';
+              }).join('') +
+            '</div>';
+          } else {
+            slotHtml = '<div class="adg-slots"><span class="adg-slot-free">All hours open</span></div>';
+          }
+
+          return '<div class="adg-card ' + statusCls + '">' +
+            '<div class="adg-room-name">' + rm.name + '</div>' +
+            '<div class="adg-capacity">Up to ' + rm.capacity + ' people · ₱' + parseInt(rm.price) + '/hr</div>' +
+            '<div class="adg-status">' + statusText + '</div>' +
+            slotHtml +
+          '</div>';
+        }).join('');
+      });
+  }
+
+  availDatePicker.addEventListener('change', function () {
+    if (this.value) loadDateGrid(this.value);
+  });
+
+  // Sync date picker with form date input
+  dateInput.addEventListener('change', function () {
+    if (this.value) {
+      availDatePicker.value = this.value;
+      loadDateGrid(this.value);
+    }
+    checkSlotIndicator();
+  });
+
+  // ── Per-room slot indicator in the form ──────────────────────────────────
+  function checkSlotIndicator() {
+    var room  = roomSelect.value;
+    var bdate = dateInput.value;
+    if (!room || !bdate) { slotIndicator.style.display = 'none'; return; }
+
+    fetch('/api/availability?room=' + encodeURIComponent(room) + '&date=' + bdate)
+      .then(function (r) { return r.json(); })
+      .then(function (slots) {
+        slotIndicator.style.display = 'flex';
+        if (slots.length === 0) {
+          slotIndicator.className = 'slot-indicator slot-indicator--free';
+          slotIndicatorText.textContent = '🟢 ' + room + ' is fully available on ' + bdate;
+        } else {
+          var takenList = slots.map(function (s) {
+            var p = s.time.split(':').map(Number);
+            return fmtTime(p[0], p[1]) + ' – ' + fmtTime(p[0] + parseInt(s.hours), p[1]) + ' (' + s.hours + 'h)';
+          }).join(', ');
+          slotIndicator.className = 'slot-indicator slot-indicator--taken';
+          slotIndicatorText.textContent = '🔴 ' + room + ' has bookings on ' + bdate + ': ' + takenList;
+        }
+      });
+  }
+
+  // Highlight conflicting time in real-time
+  function checkTimeConflict() {
+    var room  = roomSelect.value;
+    var bdate = dateInput.value;
+    var btime = timeInput.value;
+    var hours = parseInt(hoursSelect.value);
+    if (!room || !bdate || !btime || !hours) return;
+
+    fetch('/api/availability?room=' + encodeURIComponent(room) + '&date=' + bdate)
+      .then(function (r) { return r.json(); })
+      .then(function (slots) {
+        var p        = btime.split(':').map(Number);
+        var startMin = p[0] * 60 + p[1];
+        var endMin   = startMin + hours * 60;
+        var conflict = slotsOverlap(slots, startMin, endMin);
+
+        timeInput.style.borderColor  = conflict ? '#ff6b6b' : '';
+        hoursSelect.style.borderColor = conflict ? '#ff6b6b' : '';
+
+        if (conflict) {
+          slotIndicator.style.display = 'flex';
+          slotIndicator.className = 'slot-indicator slot-indicator--conflict';
+          slotIndicatorText.textContent = '⚠️ This time slot conflicts with an existing booking. Please choose a different time.';
+        }
+      });
+  }
+
+  // ── "Book this room" card buttons ────────────────────────────────────────
+  document.querySelectorAll('.room-card__btn[data-room]').forEach(function (btn) {
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+      roomSelect.value = this.dataset.room;
+      checkSlotIndicator();
+      updateCost();
+      document.getElementById('book-form').scrollIntoView({ behavior: 'smooth' });
+    });
+  });
+
+  // ── Max hours based on start time ────────────────────────────────────────
+  function updateMaxHours() {
+    var t = timeInput.value;
+    if (!t) return;
+    var parts        = t.split(':').map(Number);
+    var startDecimal = parts[0] + parts[1] / 60;
+    var maxH         = Math.floor(CLOSE_HOUR - startDecimal);
+    var capped       = Math.min(maxH, 4);
+
+    Array.from(hoursSelect.options).forEach(function (opt) {
+      if (opt.value === '') return;
+      opt.disabled = parseInt(opt.value) > capped;
+      if (opt.disabled && opt.selected) { opt.selected = false; hoursSelect.value = ''; }
+    });
+  }
+
+  // ── Cost estimate ─────────────────────────────────────────────────────────
+  function updateCost() {
+    var room  = roomSelect.value;
+    var hours = parseInt(hoursSelect.value);
+    if (room && hours && ROOM_PRICES[room]) {
+      costEstimate.style.display = 'block';
+      costValue.textContent = '₱' + (ROOM_PRICES[room] * hours).toLocaleString();
+    } else {
+      costEstimate.style.display = 'none';
+    }
+  }
+
+  // ── Event listeners ───────────────────────────────────────────────────────
+  roomSelect.addEventListener('change',  function () { checkSlotIndicator(); updateCost(); });
+  dateInput.addEventListener('change',   function () { checkSlotIndicator(); });
+  timeInput.addEventListener('change',   function () { updateMaxHours(); checkTimeConflict(); updateCost(); });
+  hoursSelect.addEventListener('change', function () { checkTimeConflict(); updateCost(); });
+
+  // Load today's grid on page load
+  availDatePicker.value = todayStr;
+  loadDateGrid(todayStr);
+})();
+</script>
+
+{% endblock %}

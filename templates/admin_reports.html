@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="admin-wrap">
+
+  <div class="admin-header">
+    <div>
+      <span class="admin-badge">ADMIN PANEL</span>
+      <h1 class="admin-title">Reports & Analytics</h1>
+    </div>
+    <a href="/admin" class="admin-action-btn btn-checkin" style="align-self:center">← Back to Dashboard</a>
+  </div>
+
+  <!-- Summary cards -->
+  <div class="report-summary">
+    <div class="stat-card">
+      <div class="stat-num stat-num--accent">₱{{ "%.0f"|format(totals['total_revenue']) }}</div>
+      <div class="stat-label">Total Revenue</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num">{{ totals['total_bookings'] }}</div>
+      <div class="stat-label">Total Bookings</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num stat-num--green">{{ totals['total_hours'] }}</div>
+      <div class="stat-label">Total Hours Booked</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num">
+        {% if totals['total_bookings'] > 0 %}
+          ₱{{ "%.0f"|format(totals['total_revenue'] / totals['total_bookings']) }}
+        {% else %}—{% endif %}
+      </div>
+      <div class="stat-label">Avg. per Booking</div>
+    </div>
+  </div>
+
+  <!-- Charts row -->
+  <div class="report-charts-row">
+
+    <!-- Monthly revenue chart -->
+    <div class="report-chart-card report-chart-card--wide">
+      <h2 class="admin-section-title">Monthly Revenue (Last 12 Months)</h2>
+      <canvas id="monthlyChart" height="90"></canvas>
+    </div>
+
+    <!-- Day of week chart -->
+    <div class="report-chart-card">
+      <h2 class="admin-section-title">Bookings by Day of Week</h2>
+      <canvas id="dowChart" height="160"></canvas>
+    </div>
+
+  </div>
+
+  <!-- Room performance -->
+  <section class="admin-section">
+    <h2 class="admin-section-title">Room Performance</h2>
+    <div class="report-charts-row" style="margin-bottom:24px">
+      <div class="report-chart-card report-chart-card--wide">
+        <canvas id="roomChart" height="100"></canvas>
+      </div>
+    </div>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>Room</th><th>Tag</th><th>Bookings</th><th>Hours Booked</th><th>Revenue</th><th>Avg/Booking</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in by_room %}
+          <tr>
+            <td>{{ r['room'] }}</td>
+            <td>{{ r['tag'] or '—' }}</td>
+            <td>{{ r['bookings'] }}</td>
+            <td>{{ r['total_hours'] }}h</td>
+            <td class="td-total">₱{{ "%.2f"|format(r['revenue']) }}</td>
+            <td class="td-muted">
+              {% if r['bookings'] > 0 %}₱{{ "%.0f"|format(r['revenue'] / r['bookings']) }}{% else %}—{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Monthly breakdown table -->
+  <section class="admin-section">
+    <h2 class="admin-section-title">Monthly Breakdown</h2>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr><th>Month</th><th>Bookings</th><th>Revenue</th></tr>
+        </thead>
+        <tbody>
+          {% for m in monthly %}
+          <tr>
+            <td>{{ m['month'] }}</td>
+            <td>{{ m['bookings'] }}</td>
+            <td class="td-total">₱{{ "%.2f"|format(m['revenue']) }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" class="admin-empty">No data yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Top customers -->
+  <section class="admin-section">
+    <h2 class="admin-section-title">Top Customers</h2>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr><th>Username</th><th>Full Name</th><th>Bookings</th><th>Total Spent</th></tr>
+        </thead>
+        <tbody>
+          {% for u in top_users %}
+          <tr>
+            <td>@{{ u['username'] }}</td>
+            <td>{{ u['full_name'] or '—' }}</td>
+            <td>{{ u['bookings'] }}</td>
+            <td class="td-total">₱{{ "%.2f"|format(u['spent']) }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="admin-empty">No customer data yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+</div>
+
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+const ACCENT  = '#e8c547';
+const ACCENT2 = '#a855f7';
+const MUTED   = 'rgba(255,255,255,0.12)';
+const TEXT    = 'rgba(255,255,255,0.6)';
+
+Chart.defaults.color = TEXT;
+Chart.defaults.borderColor = MUTED;
+
+// Monthly revenue
+new Chart(document.getElementById('monthlyChart'), {
+  type: 'bar',
+  data: {
+    labels: {{ monthly_labels|safe }},
+    datasets: [
+      {
+        label: 'Revenue (₱)',
+        data: {{ monthly_revenue|safe }},
+        backgroundColor: 'rgba(232,197,71,0.25)',
+        borderColor: ACCENT,
+        borderWidth: 2,
+        borderRadius: 4,
+        yAxisID: 'y',
+      },
+      {
+        label: 'Bookings',
+        data: {{ monthly_counts|safe }},
+        type: 'line',
+        borderColor: ACCENT2,
+        backgroundColor: 'rgba(168,85,247,0.1)',
+        borderWidth: 2,
+        pointRadius: 4,
+        tension: 0.3,
+        yAxisID: 'y1',
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    interaction: { mode: 'index', intersect: false },
+    scales: {
+      y:  { position: 'left',  ticks: { callback: v => '₱' + v.toLocaleString() } },
+      y1: { position: 'right', grid: { drawOnChartArea: false } }
+    }
+  }
+});
+
+// Day of week
+new Chart(document.getElementById('dowChart'), {
+  type: 'bar',
+  data: {
+    labels: {{ dow_labels|safe }},
+    datasets: [{
+      label: 'Bookings',
+      data: {{ dow_counts|safe }},
+      backgroundColor: 'rgba(168,85,247,0.35)',
+      borderColor: ACCENT2,
+      borderWidth: 2,
+      borderRadius: 4,
+    }]
+  },
+  options: { responsive: true, plugins: { legend: { display: false } } }
+});
+
+// Room revenue
+new Chart(document.getElementById('roomChart'), {
+  type: 'bar',
+  data: {
+    labels: {{ room_labels|safe }},
+    datasets: [{
+      label: 'Revenue (₱)',
+      data: {{ room_revenue|safe }},
+      backgroundColor: [
+        'rgba(232,197,71,0.3)',
+        'rgba(168,85,247,0.3)',
+        'rgba(72,199,142,0.3)',
+        'rgba(99,179,237,0.3)',
+      ],
+      borderColor: [ACCENT, ACCENT2, '#48c78e', '#63b3ed'],
+      borderWidth: 2,
+      borderRadius: 4,
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { display: false } },
+    scales: { y: { ticks: { callback: v => '₱' + v.toLocaleString() } } }
+  }
+});
+</script>
+
+{% endblock %}

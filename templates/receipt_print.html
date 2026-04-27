@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Receipt #{{ b['id'] }} — Karaoke Night</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #fff;
+      color: #111;
+      padding: 40px;
+      max-width: 520px;
+      margin: 0 auto;
+    }
+
+    /* Auto-trigger print dialog when page opens */
+    @media screen {
+      .print-actions {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 28px;
+      }
+      .print-btn {
+        background: #111;
+        color: #fff;
+        border: none;
+        padding: 10px 24px;
+        font-size: 13px;
+        font-weight: 700;
+        border-radius: 4px;
+        cursor: pointer;
+        letter-spacing: 0.5px;
+      }
+      .close-btn {
+        background: transparent;
+        color: #666;
+        border: 1px solid #ddd;
+        padding: 10px 24px;
+        font-size: 13px;
+        font-weight: 600;
+        border-radius: 4px;
+        cursor: pointer;
+      }
+    }
+
+    @media print {
+      .print-actions { display: none !important; }
+      body { padding: 20px; }
+    }
+
+    /* Receipt card */
+    .receipt-card {
+      border: 2px solid #111;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .receipt-top {
+      background: #111;
+      color: #fff;
+      padding: 24px 24px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+
+    .venue-name {
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+    }
+
+    .receipt-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      opacity: 0.7;
+    }
+
+    .receipt-id {
+      font-size: 22px;
+      font-weight: 900;
+      opacity: 0.9;
+    }
+
+    .receipt-body {
+      padding: 20px 24px;
+    }
+
+    .section-title {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      color: #888;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+      margin-top: 16px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #eee;
+    }
+
+    .section-title:first-child { margin-top: 0; }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 0;
+      border-bottom: 1px solid #f0f0f0;
+      font-size: 13px;
+    }
+
+    .row:last-child { border-bottom: none; }
+
+    .row .label { color: #666; }
+    .row .value { font-weight: 600; color: #111; text-align: right; }
+
+    .total-row {
+      background: #f9f9f9;
+      margin: 16px -24px -20px;
+      padding: 16px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 2px solid #111;
+    }
+
+    .total-label {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+    }
+
+    .total-amount {
+      font-size: 26px;
+      font-weight: 900;
+      color: #111;
+    }
+
+    .receipt-footer {
+      background: #f5f5f5;
+      padding: 14px 24px;
+      font-size: 11px;
+      color: #666;
+      text-align: center;
+      line-height: 1.6;
+      border-top: 1px solid #e0e0e0;
+    }
+
+    .status-badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      padding: 3px 10px;
+      border-radius: 3px;
+      text-transform: uppercase;
+      background: #e8f5e9;
+      color: #2e7d32;
+      border: 1px solid #a5d6a7;
+    }
+
+    .barcode-area {
+      text-align: center;
+      padding: 16px 24px 0;
+      font-size: 11px;
+      color: #aaa;
+      letter-spacing: 3px;
+    }
+
+    .barcode-num {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 4px;
+      color: #333;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="print-actions">
+    <button class="print-btn" onclick="window.print()">🖨️ Print Receipt</button>
+    <button class="close-btn" onclick="window.close()">Close</button>
+  </div>
+
+  <div class="receipt-card">
+
+    <div class="receipt-top">
+      <div>
+        <div class="venue-name">🎤 KARAOKE NIGHT</div>
+        <div class="receipt-label">OFFICIAL BOOKING RECEIPT</div>
+      </div>
+      <div class="receipt-id">#{{ b['id'] }}</div>
+    </div>
+
+    <div class="receipt-body">
+
+      <div class="section-title">Guest Information</div>
+      <div class="row">
+        <span class="label">Full Name</span>
+        <span class="value">{{ user['full_name'] or user['username'] }}</span>
+      </div>
+      <div class="row">
+        <span class="label">Username</span>
+        <span class="value">@{{ user['username'] }}</span>
+      </div>
+      {% if user['email'] %}
+      <div class="row">
+        <span class="label">Email</span>
+        <span class="value">{{ user['email'] }}</span>
+      </div>
+      {% endif %}
+      {% if user['phone'] %}
+      <div class="row">
+        <span class="label">Phone</span>
+        <span class="value">{{ user['phone'] }}</span>
+      </div>
+      {% endif %}
+
+      <div class="section-title">Booking Details</div>
+      <div class="row">
+        <span class="label">Room</span>
+        <span class="value">{{ b['room_type'] }}</span>
+      </div>
+      <div class="row">
+        <span class="label">Date</span>
+        <span class="value">{{ b['date'] }}</span>
+      </div>
+      <div class="row">
+        <span class="label">Start Time</span>
+        <span class="value">{{ b['time'] or '—' }}</span>
+      </div>
+      <div class="row">
+        <span class="label">Duration</span>
+        <span class="value">{{ b['hours'] }} hour{{ 's' if b['hours'] > 1 else '' }}</span>
+      </div>
+      {% if b['contact'] %}
+      <div class="row">
+        <span class="label">Contact</span>
+        <span class="value">{{ b['contact'] }}</span>
+      </div>
+      {% endif %}
+      {% if b['notes'] %}
+      <div class="row">
+        <span class="label">Notes</span>
+        <span class="value">{{ b['notes'] }}</span>
+      </div>
+      {% endif %}
+      <div class="row">
+        <span class="label">Status</span>
+        <span class="value"><span class="status-badge">{{ b['status'].replace('_',' ').title() }}</span></span>
+      </div>
+
+      <div class="total-row">
+        <span class="total-label">TOTAL DUE</span>
+        <span class="total-amount">₱{{ "%.2f"|format(b['total']) }}</span>
+      </div>
+
+    </div>
+
+    <div class="barcode-area">
+      BOOKING REF
+      <div class="barcode-num">KN-{{ "%05d"|format(b['id']) }}-{{ b['date']|replace('-','') }}</div>
+    </div>
+
+    <div class="receipt-footer">
+      Please present this receipt upon arrival at the venue.<br>
+      Payment is collected at the front desk. Thank you for booking with Karaoke Night!
+    </div>
+
+  </div>
+
+  <script>
+    // Auto-open print dialog
+    window.addEventListener('load', function () {
+      setTimeout(function () { window.print(); }, 400);
+    });
+  </script>
+
+</body>
+</html>
